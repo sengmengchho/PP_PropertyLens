@@ -1,54 +1,23 @@
 import streamlit as st
 import pandas as pd
 import altair as alt
-from pathlib import Path
 
-from components.styles import inject_global_css
 from components.ui import (
     hero_banner,
     section_header,
     metric_cards,
+    heading_with_icon,
+    badge_with_icon,
     disclaimer,
 )
-
-
-# =========================================================
-# PAGE CONFIG
-# =========================================================
-
-st.set_page_config(
-    page_title="Market Insights | PP PropertyLens",
-    page_icon="💡",
-    layout="wide",
-)
-
-inject_global_css()
-
-
-# =========================================================
-# PATHS
-# =========================================================
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
-DATA_PATH = (
-    PROJECT_ROOT
-    / "data"
-    / "gold"
-    / "property_listings_geocoded.csv"
-)
+from src.app_data import load_listings
 
 
 # =========================================================
 # LOAD DATA
 # =========================================================
 
-@st.cache_data
-def load_data():
-    return pd.read_csv(DATA_PATH)
-
-
-df = load_data()
+df = load_listings()
 
 
 # =========================================================
@@ -69,7 +38,7 @@ hero_banner(
 # =========================================================
 
 section_header(
-    "Market Filters",
+    "Market filters",
     subtitle=(
         "Use the filters below to explore specific parts "
         "of the Phnom Penh property market."
@@ -86,7 +55,7 @@ with st.container(border=True):
     with filter_col1:
 
         property_type_filter = st.segmented_control(
-            "Property Type",
+            "Property type",
             options=[
                 "All",
                 "Condo",
@@ -114,17 +83,21 @@ with st.container(border=True):
             key="market_districts",
         )
 
+    min_price = int(
+        df["price_usd"].min()
+    )
+
     max_price = int(
         df["price_usd"].max()
     )
 
     price_range = st.slider(
-        "Asking Price Range",
-        min_value=20_000,
+        "Asking price range",
+        min_value=min_price,
         max_value=max_price,
-        value=(20_000, max_price),
+        value=(min_price, max_price),
         step=10_000,
-        format="$%d",
+        format="$%,d",
         key="market_price_range",
     )
 
@@ -136,7 +109,7 @@ with st.container(border=True):
 filtered_df = df.copy()
 
 
-if property_type_filter != "All":
+if property_type_filter not in (None, "All"):
 
     filtered_df = filtered_df[
         filtered_df["property_type"]
@@ -182,7 +155,7 @@ st.caption(
 # =========================================================
 
 section_header(
-    "Market Overview"
+    "Market overview"
 )
 
 
@@ -212,17 +185,17 @@ metric_cards(
         {
             "label": "Listings",
             "value": f"{len(filtered_df):,}",
-            "icon": "🏠",
+            "icon": "house",
         },
         {
             "label": "Lowest Asking Price",
             "value": f"${lowest_price:,.0f}",
-            "icon": "📉",
+            "icon": "trending-down",
         },
         {
             "label": "Median Asking Price",
             "value": f"${median_price:,.0f}",
-            "icon": "💵",
+            "icon": "banknote",
         },
     ],
     columns=st.columns(
@@ -240,17 +213,17 @@ metric_cards(
         {
             "label": "Highest Asking Price",
             "value": f"${highest_price:,.0f}",
-            "icon": "📈",
+            "icon": "trending-up",
         },
         {
             "label": "Median Size",
             "value": f"{median_size:,.0f} m²",
-            "icon": "📐",
+            "icon": "ruler",
         },
         {
             "label": "Districts Covered",
             "value": str(district_count),
-            "icon": "📍",
+            "icon": "map-pin",
         },
     ],
     columns=st.columns(
@@ -272,7 +245,7 @@ st.caption(
 # =========================================================
 
 section_header(
-    "Asking Price Distribution",
+    "Asking price distribution",
     subtitle=(
         "Shows how advertised prices are distributed "
         "across the selected market."
@@ -437,13 +410,7 @@ else:
     # MEDIAN LABEL
     # =====================================================
 
-    if distribution_median_price >= 1_000_000:
-
-        median_text = f"Median: ${distribution_median_price:,.0f}"
-
-    else:
-
-        median_text = f"Median: ${distribution_median_price:,.0f}"
+    median_text = f"Median: ${distribution_median_price:,.0f}"
 
 
     median_label_data = pd.DataFrame(
@@ -529,7 +496,7 @@ else:
 # =========================================================
 
 section_header(
-    "Most Common Price Range",
+    "Most common price range",
     subtitle=(
         "Shows the asking-price range with the most "
         "listings for each selected property type."
@@ -537,7 +504,7 @@ section_header(
 )
 
 
-if property_type_filter == "All":
+if property_type_filter in (None, "All"):
 
     types_to_show = [
         "Condo",
@@ -753,9 +720,9 @@ else:
         ]
 
         icon = (
-            "🏢"
+            "building-2"
             if ptype == "Condo"
-            else "🏡"
+            else "house"
         )
 
 
@@ -765,8 +732,9 @@ else:
                 border=True
             ):
 
-                st.markdown(
-                    f"### {icon} {ptype}"
+                heading_with_icon(
+                    ptype,
+                    icon,
                 )
 
 
@@ -778,9 +746,9 @@ else:
 
                 st.markdown(
                     f"## "
-                    f"${result['band_start']:,.0f} "
+                    f"\\${result['band_start']:,.0f} "
                     f"– "
-                    f"${result['band_end']:,.0f}"
+                    f"\\${result['band_end']:,.0f}"
                 )
 
 
@@ -1046,7 +1014,7 @@ district_summary = (
 # =========================================================
 
 section_header(
-    "Median Asking Price by District",
+    "Median asking price by district",
     subtitle=(
         "Typical advertised asking price by district. "
         "Only districts with at least 20 matching "
@@ -1093,6 +1061,7 @@ else:
                 "district:N",
                 sort=None,
                 title=None,
+                axis=alt.Axis(labelLimit=220),
             ),
 
             x=alt.X(
@@ -1143,7 +1112,7 @@ else:
 # =========================================================
 
 section_header(
-    "District Details",
+    "District details",
     subtitle=(
         "Detailed statistics for districts "
         "matching the current filters."
@@ -1182,7 +1151,7 @@ st.dataframe(
 
         "Median Asking Price":
             st.column_config.NumberColumn(
-                format="$%.0f"
+                format="$%,.0f"
             ),
     },
 )
@@ -1195,7 +1164,7 @@ st.dataframe(
 if property_type_filter == "All":
 
     section_header(
-        "Condo vs Penthouse",
+        "Condo vs penthouse",
         subtitle=(
             "Compare typical advertised prices, "
             "property sizes, and price per square meter."
@@ -1272,9 +1241,9 @@ if not property_type_summary.empty:
 
 
         icon = (
-            "🏢"
+            "building-2"
             if ptype_name == "Condo"
-            else "🏡"
+            else "house"
         )
 
 
@@ -1292,10 +1261,13 @@ if not property_type_summary.empty:
                 horizontal_alignment="center",
             ):
 
-                st.badge(
-                    ptype_name,
-                    icon=icon,
-                    color=badge_color,
+                st.markdown(
+                    badge_with_icon(
+                        ptype_name,
+                        icon,
+                        badge_color,
+                    ),
+                    unsafe_allow_html=True,
                 )
 
 
@@ -1409,7 +1381,7 @@ if (
             tooltip=[
                 alt.Tooltip(
                     "property_type:N",
-                    title="Property Type",
+                    title="Property type",
                 ),
 
                 alt.Tooltip(
@@ -1467,7 +1439,7 @@ if (
 # =========================================================
 
 section_header(
-    "Bedroom & Bathroom Analysis",
+    "Bedroom & bathroom analysis",
     subtitle=(
         "Explore how advertised asking prices vary "
         "with the number of bedrooms and bathrooms."
@@ -1790,8 +1762,10 @@ else:
 
     with bed_col:
 
-        st.markdown(
-            "#### 🛏 Median Price by Bedrooms"
+        heading_with_icon(
+            "Median Price by Bedrooms",
+            "bed-double",
+            level=4,
         )
 
 
@@ -1868,8 +1842,10 @@ else:
 
     with bath_col:
 
-        st.markdown(
-            "#### 🚿 Median Price by Bathrooms"
+        heading_with_icon(
+            "Median Price by Bathrooms",
+            "shower-head",
+            level=4,
         )
 
 

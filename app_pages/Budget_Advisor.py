@@ -1,52 +1,27 @@
 import streamlit as st
 import pandas as pd
 import altair as alt
-from pathlib import Path
 
-from components.styles import inject_global_css
 from components.ui import (
     hero_banner,
     section_header,
     metric_cards,
+    heading_with_icon,
     recommendation_card,
     disclaimer,
 )
-
-
-# =========================================================
-# PAGE CONFIG
-# =========================================================
-
-st.set_page_config(
-    page_title="Budget Advisor | PP PropertyLens",
-    page_icon="💰",
-    layout="wide",
-)
-
-inject_global_css()
-
-
-# =========================================================
-# PATHS
-# =========================================================
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
-DATA_PATH = (
-    PROJECT_ROOT / "data" / "gold" / "property_listings_geocoded.csv"
-)
+from src.app_data import load_listings
 
 
 # =========================================================
 # LOAD DATA
 # =========================================================
 
-@st.cache_data
-def load_data():
-    return pd.read_csv(DATA_PATH)
+df = load_listings()
 
-
-df = load_data()
+budget_min = int(df["price_usd"].min())
+budget_max = int(df["price_usd"].max())
+budget_default = min(max(100_000, budget_min), budget_max)
 
 
 # =========================================================
@@ -73,7 +48,7 @@ hero_banner(
 # =========================================================
 
 section_header(
-    "Your Budget",
+    "Your budget",
     subtitle=(
         "Tell PropertyLens how much you plan to spend and "
         "optionally narrow the search by property type or district."
@@ -88,26 +63,26 @@ with st.container(border=True):
     with input_col1:
 
         budget = st.number_input(
-            "Maximum Budget (USD)",
-            min_value=20_000,
-            max_value=5_000_000,
-            value=100_000,
+            "Maximum budget (USD)",
+            min_value=budget_min,
+            max_value=budget_max,
+            value=budget_default,
             step=10_000,
             format="%d",
             key="advisor_budget",
-            help="Budget must be between $20,000 and $5,000,000, "
+            help=f"Budget must be between \\${budget_min:,.0f} and \\${budget_max:,.0f}, "
                  "which is the range of advertised prices in the dataset.",
         )
 
         st.caption(
-            "Allowed range: **$20,000 – $5,000,000** "
+            f"Allowed range: **\\${budget_min:,.0f} - \\${budget_max:,.0f}** "
             "(the range of available listings in the dataset)."
         )
 
     with input_col2:
 
         property_type_filter = st.segmented_control(
-            "Property Type",
+            "Property type",
             options=["All", "Condo", "Penthouse"],
             default="All",
             selection_mode="single",
@@ -120,7 +95,7 @@ with st.container(border=True):
     )
 
     district_filter = st.multiselect(
-        "Preferred Districts (Optional)",
+        "Preferred districts (optional)",
         options=district_options,
         default=[],
         placeholder="All districts",
@@ -134,7 +109,7 @@ with st.container(border=True):
 
 selected_market_df = df.copy()
 
-if property_type_filter != "All":
+if property_type_filter not in (None, "All"):
     selected_market_df = selected_market_df[
         selected_market_df["property_type"] == property_type_filter
     ].copy()
@@ -185,7 +160,7 @@ if affordable_df.empty:
             .head(10)
         )
 
-        section_header("Closest Options Above Your Budget")
+        section_header("Closest options above your budget")
 
         st.caption(
             "These are the nearest advertised listings "
@@ -198,7 +173,7 @@ if affordable_df.empty:
                 "title", "property_type", "district",
                 "size_m2", "bedrooms", "bathrooms",
                 "unit_floor", "price_usd", "source",
-                "amount_above_budget",
+                "amount_above_budget", "url",
             ]
             if col in closest_above.columns
         ]
@@ -207,7 +182,7 @@ if affordable_df.empty:
 
         display_above = display_above.rename(columns={
             "title": "Listing",
-            "property_type": "Property Type",
+            "property_type": "Property type",
             "district": "District",
             "size_m2": "Size (m\u00b2)",
             "bedrooms": "Bedrooms",
@@ -216,18 +191,23 @@ if affordable_df.empty:
             "price_usd": "Asking Price",
             "source": "Source",
             "amount_above_budget": "Above Budget",
+            "url": "Listing link",
         })
 
         st.dataframe(
             display_above,
             hide_index=True,
+            width="stretch",
             column_config={
-                "Asking Price": st.column_config.NumberColumn(format="$%.0f"),
-                "Above Budget": st.column_config.NumberColumn(format="$%.0f"),
+                "Asking Price": st.column_config.NumberColumn(format="$%,.0f"),
+                "Above Budget": st.column_config.NumberColumn(format="$%,.0f"),
                 "Size (m\u00b2)": st.column_config.NumberColumn(format="%.0f"),
                 "Bedrooms": st.column_config.NumberColumn(format="%.0f"),
                 "Bathrooms": st.column_config.NumberColumn(format="%.0f"),
                 "Floor": st.column_config.NumberColumn(format="%.0f"),
+                "Listing link": st.column_config.LinkColumn(
+                    display_text="Open"
+                ),
             },
         )
 
@@ -238,7 +218,7 @@ if affordable_df.empty:
 # BUDGET SUMMARY
 # =========================================================
 
-section_header("Budget Summary")
+section_header("Budget summary")
 
 market_coverage = (
     len(affordable_df) / len(selected_market_df) * 100
@@ -248,7 +228,7 @@ median_matching_price = affordable_df["price_usd"].median()
 highest_affordable_price = affordable_df["price_usd"].max()
 
 budget_percentile = (
-    (df["price_usd"] <= budget).mean() * 100
+    (selected_market_df["price_usd"] <= budget).mean() * 100
 )
 
 if budget_percentile < 25:
@@ -262,17 +242,17 @@ else:
 
 
 metric_cards([
-    {"label": "Matching Listings", "value": f"{len(affordable_df):,}", "icon": "🏠"},
-    {"label": "Your Budget", "value": f"${budget:,.0f}", "icon": "💰"},
-    {"label": "Median Matching Price", "value": f"${median_matching_price:,.0f}", "icon": "💵"},
+    {"label": "Matching Listings", "value": f"{len(affordable_df):,}", "icon": "house"},
+    {"label": "Your Budget", "value": f"${budget:,.0f}", "icon": "wallet"},
+    {"label": "Median Matching Price", "value": f"${median_matching_price:,.0f}", "icon": "banknote"},
 ], columns=st.columns(3, gap="medium"))
 
 st.markdown("")
 
 metric_cards([
-    {"label": "Highest Matching", "value": f"${highest_affordable_price:,.0f}", "icon": "📈"},
-    {"label": "Market Coverage", "value": f"{market_coverage:.1f}%", "icon": "📊"},
-    {"label": "Budget Position", "value": budget_position, "icon": "📶"},
+    {"label": "Highest Matching", "value": f"${highest_affordable_price:,.0f}", "icon": "trending-up"},
+    {"label": "Market Coverage", "value": f"{market_coverage:.1f}%", "icon": "chart-column"},
+    {"label": "Budget Position", "value": budget_position, "icon": "signal"},
 ], columns=st.columns(3, gap="medium"))
 
 
@@ -285,7 +265,7 @@ else:
     st.caption(
         f"Your budget is at or above "
         f"**{budget_percentile:.0f}%** of advertised "
-        f"of advertised listing prices in the selected market."
+        f"listing prices in the selected market."
     )
 
 st.caption(
@@ -307,7 +287,8 @@ budget_window_df = affordable_df[
 if len(budget_window_df) >= 10:
     target_df = budget_window_df.copy()
     target_window_label = (
-        f"listings between ${target_lower_price:,.0f} and ${budget:,.0f}"
+        f"listings between \\${target_lower_price:,.0f} "
+        f"and \\${budget:,.0f}"
     )
 else:
     number_to_compare = min(30, len(affordable_df))
@@ -320,7 +301,7 @@ else:
     comparison_low = target_df["price_usd"].min()
     target_window_label = (
         f"the {len(target_df):,} listings closest to your budget, "
-        f"ranging from ${comparison_low:,.0f} to ${budget:,.0f}"
+        f"ranging from \\${comparison_low:,.0f} to \\${budget:,.0f}"
     )
 
 
@@ -336,7 +317,7 @@ if len(target_df) < 10:
 # =========================================================
 
 section_header(
-    "What Your Budget Typically Gets",
+    "What your budget typically gets",
     subtitle=f"Typical property details based on {target_window_label}.",
 )
 
@@ -361,10 +342,10 @@ def format_or_unknown(val, suffix=""):
 
 
 metric_cards([
-    {"label": "Typical Size", "value": format_or_unknown(typical_size, " m\u00b2"), "icon": "📐"},
-    {"label": "Typical Bedrooms", "value": format_bedroom(typical_bedrooms), "icon": "🛏"},
-    {"label": "Typical Bathrooms", "value": format_or_unknown(typical_bathrooms), "icon": "🚿"},
-    {"label": "Typical Floor", "value": format_or_unknown(typical_floor), "icon": "🏗"},
+    {"label": "Typical Size", "value": format_or_unknown(typical_size, " m\u00b2"), "icon": "ruler"},
+    {"label": "Typical Bedrooms", "value": format_bedroom(typical_bedrooms), "icon": "bed-double"},
+    {"label": "Typical Bathrooms", "value": format_or_unknown(typical_bathrooms), "icon": "shower-head"},
+    {"label": "Typical Floor", "value": format_or_unknown(typical_floor), "icon": "layers"},
 ], columns=st.columns(4, gap="large"))
 
 
@@ -372,10 +353,10 @@ metric_cards([
 # AVAILABLE MARKET WITHIN BUDGET
 # =========================================================
 
-if property_type_filter == "All":
+if property_type_filter in (None, "All"):
 
     section_header(
-        "Available Market Within Your Budget",
+        "Available market within your budget",
         subtitle=(
             "This section summarizes all listings at or below your budget. "
             "The section above focuses on properties closer to your budget."
@@ -403,12 +384,13 @@ if property_type_filter == "All":
         for column, (_, row) in zip(type_columns, type_summary.iterrows()):
 
             property_type_name = row["property_type"]
-            icon = "🏢" if property_type_name == "Condo" else "🏡"
+            icon = "building-2" if property_type_name == "Condo" else "house"
 
             with column:
                 with st.container(border=True):
-                    st.markdown(
-                        f"### {icon} {property_type_name}"
+                    heading_with_icon(
+                        property_type_name,
+                        icon,
                     )
 
                     st.metric(
@@ -440,7 +422,7 @@ if property_type_filter == "All":
 # =========================================================
 
 section_header(
-    "Areas to Compare",
+    "Areas to compare",
     subtitle=(
         "These areas are selected from properties near your budget and show "
         "different options for availability, space, and price."
@@ -485,7 +467,7 @@ if not district_profiles.empty:
         .sort_values(["available_listings", "typical_price"], ascending=[False, False])
         .iloc[0]
     )
-    recommendations.append(("Most Options", "🔍", most_options, "pp-rec-blue"))
+    recommendations.append(("Most Options", "search", most_options, "pp-rec-blue"))
 
     used_districts = {most_options["district"]}
 
@@ -499,7 +481,7 @@ if not district_profiles.empty:
             .sort_values("typical_size", ascending=False)
             .iloc[0]
         )
-        recommendations.append(("More Space", "📐", more_space, "pp-rec-green"))
+        recommendations.append(("More Space", "ruler", more_space, "pp-rec-green"))
         used_districts.add(more_space["district"])
 
     remaining_budget_options = district_profiles[
@@ -516,7 +498,7 @@ if not district_profiles.empty:
             .iloc[0]
         )
         recommendations.append(
-            ("Closer to Your Budget", "🎯", closest_budget, "pp-rec-violet")
+            ("Closer to Your Budget", "target", closest_budget, "pp-rec-violet")
         )
 
 
@@ -552,6 +534,7 @@ if recommendations:
                     title=label,
                     district=row["district"],
                     metrics=metrics,
+                    icon=icon,
                 ),
                 unsafe_allow_html=True,
             )
@@ -570,7 +553,7 @@ else:
 if not district_profiles.empty:
 
     section_header(
-        "Budget Options by District",
+        "Budget options by district",
         subtitle="Number of properties near your budget in each area that has enough listings.",
     )
 
@@ -584,7 +567,12 @@ if not district_profiles.empty:
         alt.Chart(district_chart_df)
         .mark_bar(cornerRadiusEnd=5)
         .encode(
-            y=alt.Y("district:N", sort=None, title=None),
+            y=alt.Y(
+                "district:N",
+                sort=None,
+                title=None,
+                axis=alt.Axis(labelLimit=220),
+            ),
             x=alt.X(
                 "available_listings:Q",
                 title="Listings Near Your Budget",
@@ -608,7 +596,7 @@ if not district_profiles.empty:
 # =========================================================
 
 section_header(
-    "Listings to Compare",
+    "Listings to compare",
     subtitle="These are the closest listings to your budget that are still within it.",
 )
 
@@ -626,7 +614,7 @@ available_columns = [
     for col in [
         "title", "property_type", "district", "size_m2",
         "bedrooms", "bathrooms", "unit_floor", "price_usd",
-        "source", "budget_remaining",
+        "source", "budget_remaining", "url",
     ]
     if col in comparables.columns
 ]
@@ -635,7 +623,7 @@ comparables_display = comparables[available_columns].copy()
 
 comparables_display = comparables_display.rename(columns={
     "title": "Listing",
-    "property_type": "Property Type",
+    "property_type": "Property type",
     "district": "District",
     "size_m2": "Size (m\u00b2)",
     "bedrooms": "Bedrooms",
@@ -644,19 +632,32 @@ comparables_display = comparables_display.rename(columns={
     "price_usd": "Asking Price",
     "source": "Source",
     "budget_remaining": "Remaining Budget",
+    "url": "Listing link",
 })
 
 st.dataframe(
     comparables_display,
     hide_index=True,
+    width="stretch",
     column_config={
-        "Asking Price": st.column_config.NumberColumn(format="$%.0f"),
-        "Remaining Budget": st.column_config.NumberColumn(format="$%.0f"),
+        "Asking Price": st.column_config.NumberColumn(format="$%,.0f"),
+        "Remaining Budget": st.column_config.NumberColumn(format="$%,.0f"),
         "Size (m\u00b2)": st.column_config.NumberColumn(format="%.0f"),
         "Bedrooms": st.column_config.NumberColumn(format="%.0f"),
         "Bathrooms": st.column_config.NumberColumn(format="%.0f"),
         "Floor": st.column_config.NumberColumn(format="%.0f"),
+        "Listing link": st.column_config.LinkColumn(
+            display_text="Open"
+        ),
     },
+)
+
+st.download_button(
+    "Download these listings (CSV)",
+    data=comparables_display.to_csv(index=False).encode("utf-8"),
+    file_name="propertylens_budget_matches.csv",
+    mime="text/csv",
+    icon=":material/download:",
 )
 
 

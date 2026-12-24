@@ -1,67 +1,25 @@
-from pathlib import Path
-import json
-
 import altair as alt
 import pandas as pd
 import streamlit as st
 
-from components.styles import inject_global_css
 from components.ui import (
     hero_banner,
     section_header,
     metric_cards,
+    heading_with_icon,
     step_card,
     disclaimer,
 )
-
-
-# =========================================================
-# PAGE CONFIG
-# =========================================================
-
-st.set_page_config(
-    page_title="About & Methodology | PP PropertyLens",
-    page_icon="ℹ️",
-    layout="wide",
-)
-
-inject_global_css()
-
-
-# =========================================================
-# PATHS
-# =========================================================
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
-DATA_PATH = (
-    PROJECT_ROOT / "data" / "gold" / "property_listings_geocoded.csv"
-)
-
-METADATA_PATH = (
-    PROJECT_ROOT / "models" / "propertylens_xgboost_final_metadata.json"
-)
+from components.icons import icon_svg
+from src.app_data import load_listings, load_model_metadata
 
 
 # =========================================================
 # LOAD DATA
 # =========================================================
 
-@st.cache_data
-def load_data():
-    return pd.read_csv(DATA_PATH)
-
-
-@st.cache_data
-def load_metadata():
-    if not METADATA_PATH.exists():
-        return None
-    with open(METADATA_PATH, "r", encoding="utf-8") as file:
-        return json.load(file)
-
-
-df = load_data()
-metadata = load_metadata()
+df = load_listings()
+metadata = load_model_metadata()
 
 
 # =========================================================
@@ -101,23 +59,23 @@ st.info(
 # PROJECT OBJECTIVES
 # =========================================================
 
-section_header("Project Objectives")
+section_header("Project objectives")
 
 obj_col1, obj_col2, obj_col3 = st.columns(3, gap="large")
 
 with obj_col1:
     with st.container(border=True):
-        st.markdown("### 💡 Explore the Market")
+        heading_with_icon("Explore the market", "lightbulb")
         st.write("Show asking-price patterns across Phnom Penh districts and property types.")
 
 with obj_col2:
     with st.container(border=True):
-        st.markdown("### 🧮 Estimate Asking Price")
+        heading_with_icon("Estimate asking price", "calculator")
         st.write("Use property characteristics to generate a central asking-price estimate and range.")
 
 with obj_col3:
     with st.container(border=True):
-        st.markdown("### 👁 Explain Predictions")
+        heading_with_icon("Explain predictions", "eye")
         st.write("Help users understand which property characteristics influence model estimates.")
 
 
@@ -126,25 +84,43 @@ with obj_col3:
 # =========================================================
 
 section_header(
-    "Dataset Overview",
+    "Dataset overview",
     subtitle="The final dataset contains cleaned and deduplicated advertised property listings.",
 )
 
 metric_cards([
-    {"label": "Final Listings", "value": f"{len(df):,}", "icon": "🏠"},
-    {"label": "Property Types", "value": str(df["property_type"].nunique()), "icon": "🏷"},
-    {"label": "Districts", "value": str(df["district"].nunique()), "icon": "📍"},
-    {"label": "Median Asking Price", "value": f"${df['price_usd'].median():,.0f}", "icon": "💵"},
+    {"label": "Final Listings", "value": f"{len(df):,}", "icon": "house"},
+    {"label": "Property Types", "value": str(df["property_type"].nunique()), "icon": "tag"},
+    {"label": "Districts", "value": str(df["district"].nunique()), "icon": "map-pin"},
+    {"label": "Median Asking Price", "value": f"${df['price_usd'].median():,.0f}", "icon": "banknote"},
 ], columns=st.columns(4))
+
+snapshot_date = None
+if "scraped_at" in df.columns:
+    snapshot_date = pd.to_datetime(
+        df["scraped_at"], errors="coerce", utc=True
+    ).max()
+
+if pd.notna(snapshot_date):
+    st.caption(
+        "Data snapshot: listings collected through "
+        f"{snapshot_date:%B %Y}."
+    )
 
 
 # =========================================================
 # DATA SOURCES
 # =========================================================
 
+source_values = sorted(df["source"].dropna().unique())
+source_count = len(source_values)
+
 section_header(
-    "Data Sources",
-    subtitle="Listings were collected from six public Cambodian property-listing websites.",
+    "Data sources",
+    subtitle=(
+        f"Listings were collected from {source_count} public Cambodian "
+        "property-listing websites."
+    ),
 )
 
 source_counts = (
@@ -159,7 +135,12 @@ source_chart = (
     alt.Chart(source_counts)
     .mark_bar(cornerRadiusEnd=5)
     .encode(
-        y=alt.Y("Source:N", sort=None, title=None),
+        y=alt.Y(
+            "Source:N",
+            sort=None,
+            title=None,
+            axis=alt.Axis(labelLimit=240),
+        ),
         x=alt.X("Listings:Q", title="Number of Listings"),
         tooltip=[
             alt.Tooltip("Source:N", title="Source"),
@@ -171,16 +152,9 @@ source_chart = (
 
 st.altair_chart(source_chart, width="stretch")
 
-with st.expander("See the six data sources"):
+with st.expander("See the data sources"):
     st.markdown(
-        """
-        - realestate.com.kh
-        - harbor-property.com
-        - khpropertyhub.com
-        - camrealtyservice.com
-        - aps.com.kh
-        - khmer24.com
-        """
+        "\n".join(f"- {source}" for source in source_values)
     )
 
 st.caption(
@@ -194,7 +168,7 @@ st.caption(
 # =========================================================
 
 section_header(
-    "Data Preparation",
+    "Data preparation",
     subtitle="Several preparation steps were used before the data was used for analysis and machine learning.",
 )
 
@@ -237,7 +211,7 @@ st.info(
 # =========================================================
 
 section_header(
-    "Information Used by the Model",
+    "Information used by the model",
     subtitle="The final model uses six property characteristics to estimate advertised asking price.",
 )
 
@@ -286,7 +260,7 @@ with st.expander("Why are some dataset columns not used by the model?"):
 # MISSING DATA HANDLING
 # =========================================================
 
-section_header("Handling Missing Information")
+section_header("Handling missing information")
 
 st.write(
     """
@@ -299,7 +273,7 @@ missing_col1, missing_col2 = st.columns(2, gap="large")
 
 with missing_col1:
     with st.container(border=True):
-        st.markdown("### 🔢 Numeric Features")
+        heading_with_icon("Numeric features", "hash")
         st.write(
             "Missing numeric values such as bedrooms, bathrooms, and floor level are filled "
             "using median values learned from the training data. Missing-value indicators are "
@@ -308,7 +282,7 @@ with missing_col1:
 
 with missing_col2:
     with st.container(border=True):
-        st.markdown("### 🏷 Categorical Features")
+        heading_with_icon("Categorical features", "tag")
         st.write(
             "Missing categorical information such as district is represented using an 'Unknown' category."
         )
@@ -318,7 +292,7 @@ with missing_col2:
 # PREDICTION TARGET
 # =========================================================
 
-section_header("Prediction Target")
+section_header("Prediction target")
 
 st.write(
     """
@@ -347,7 +321,7 @@ with st.expander("What does log-transformed price mean?"):
 # =========================================================
 
 section_header(
-    "Model Development Split",
+    "Model development split",
     subtitle="The final workflow separated the data into training, validation, calibration, and final test sets.",
 )
 
@@ -408,7 +382,7 @@ if metadata is not None:
 # =========================================================
 
 section_header(
-    "Model Selection",
+    "Model selection",
     subtitle="Three regression approaches were compared before choosing the final production model.",
 )
 
@@ -426,7 +400,7 @@ with model_col2:
 
 with model_col3:
     with st.container(border=True):
-        st.markdown("### ✅ XGBoost")
+        heading_with_icon("XGBoost", "circle-check")
         st.write("Selected as the final model based mainly on validation performance in log-price space.")
 
 st.info(
@@ -439,7 +413,7 @@ st.info(
 # ESTIMATED PRICE RANGE
 # =========================================================
 
-section_header("Estimated Price Range")
+section_header("Estimated price range")
 
 st.write(
     """
@@ -452,7 +426,7 @@ range_col1, range_col2, range_col3 = st.columns(3, gap="large")
 
 with range_col1:
     with st.container(border=True):
-        st.markdown("### 1. Central Estimate")
+        st.markdown("### 1. Central estimate")
         st.write("XGBoost predicts the central advertised asking-price estimate.")
 
 with range_col2:
@@ -462,14 +436,24 @@ with range_col2:
 
 with range_col3:
     with st.container(border=True):
-        st.markdown("### 3. Price Range")
+        st.markdown("### 3. Price range")
         st.write("A lower and upper price are created around the central estimate.")
 
 if metadata is not None:
     interval_level = metadata.get("interval_level", 0.80)
+    observed_coverage = metadata.get("interval_validation", {}).get(
+        "observed_coverage"
+    )
+    if observed_coverage is not None:
+        coverage_sentence = (
+            f"On the final test set, observed coverage was "
+            f"{observed_coverage:.1%}."
+        )
+    else:
+        coverage_sentence = ""
     st.info(
-        f"The estimated range was designed for approximately {interval_level:.0%} coverage. "
-        f"On the final test set, observed coverage was about 78%."
+        f"The estimated range was designed for approximately "
+        f"{interval_level:.0%} coverage. {coverage_sentence}"
     )
 
 with st.expander("Technical note about the estimated range"):
@@ -485,7 +469,7 @@ with st.expander("Technical note about the estimated range"):
 # MODEL EXPLAINABILITY
 # =========================================================
 
-section_header("Model Explainability")
+section_header("Model explainability")
 
 st.write(
     "Model explainability is used to show which property characteristics influence the XGBoost model. Global SHAP analysis summarizes overall feature importance, while individual predictions use XGBoost's native feature-contribution method."
@@ -495,12 +479,12 @@ explain_col1, explain_col2 = st.columns(2, gap="large")
 
 with explain_col1:
     with st.container(border=True):
-        st.markdown("### 🌐 Global Explanation")
+        heading_with_icon("Global explanation", "globe")
         st.write("Shows which features generally have the strongest influence across many listings.")
 
 with explain_col2:
     with st.container(border=True):
-        st.markdown("### 🏠 Individual Explanation")
+        heading_with_icon("Individual explanation", "house")
         st.write("Shows which property characteristics were most influential for one specific estimate.")
 
 st.info(
@@ -520,37 +504,38 @@ section_header(
 
 with st.container(border=True):
     st.markdown(
-        """
-        🧾 **Advertised prices, not transaction prices**
+        f"""
+        {icon_svg('receipt-text', 18)} **Advertised prices, not transaction prices**
 
         The dataset contains sellers' advertised asking prices. It does not show the final negotiated sale price.
 
-        🏠 **Limited property characteristics**
+        {icon_svg('house', 18)} **Limited property characteristics**
 
         The model uses six main features. It does not directly know the property's interior condition,
         renovation quality, furnishings, view, facilities, parking, exact building reputation, seller
         urgency, or negotiation circumstances.
 
-        📍 **Limited exact-location coverage**
+        {icon_svg('map-pin', 18)} **Limited exact-location coverage**
 
         District is the primary location feature because exact coordinates were unavailable for most listings.
 
-        🏡 **Luxury properties are less common**
+        {icon_svg('gem', 18)} **Luxury properties are less common**
 
         There are fewer very high-value properties in the dataset, so estimates for unusual luxury
         properties may be less stable.
 
-        🏢 **Property mix**
+        {icon_svg('building-2', 18)} **Property mix**
 
         The dataset contains many more Condos than Penthouses. The split preserved this distribution,
         but Penthouse predictions are supported by fewer examples.
 
-        🔗 **Similar buildings may appear across splits**
+        {icon_svg('link', 18)} **Similar buildings may appear across splits**
 
         The final split was performed at the listing level. Because reliable project names were
         unavailable for many records, completely grouping every building or project across splits
         was not possible.
-        """
+        """,
+        unsafe_allow_html=True,
     )
 
 
@@ -558,13 +543,13 @@ with st.container(border=True):
 # RESPONSIBLE USE
 # =========================================================
 
-section_header("How to Use PropertyLens")
+section_header("How to use PropertyLens")
 
 use_col1, use_col2 = st.columns(2, gap="large")
 
 with use_col1:
     with st.container(border=True):
-        st.markdown("### ✅ Appropriate Uses")
+        heading_with_icon("Appropriate uses", "circle-check")
         st.markdown(
             """
             - Explore advertised market patterns
@@ -577,7 +562,7 @@ with use_col1:
 
 with use_col2:
     with st.container(border=True):
-        st.markdown("### ⚠️ Do Not Treat It As")
+        heading_with_icon("Do not treat it as", "triangle-alert")
         st.markdown(
             """
             - An official property valuation

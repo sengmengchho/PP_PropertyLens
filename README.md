@@ -24,8 +24,8 @@ Estimate an advertised asking price using:
 The estimator provides:
 
 - Estimated asking price
-- Estimated price range
-- Main influencing factors
+- Estimated price range, with an explanatory coverage note
+- Main influencing factors, with direction and impact strength
 - Missing-information warnings
 - Property summary
 
@@ -298,15 +298,21 @@ The held-out final test set remains the primary model evaluation.
 ```text
 pp-propertylens/
 │
-├── app.py
+├── Price_Estimator.py          # app entrypoint and navigation
 │
-├── pages/
+├── app_pages/                  # page scripts loaded via st.navigation
+│   ├── Price_Estimator.py
 │   ├── Market_Insights.py
 │   ├── Budget_Advisor.py
 │   ├── Model_Performance.py
 │   └── About_Methodology.py
 │
+├── components/
+│   ├── styles.py               # shared CSS
+│   └── ui.py                   # shared UI helpers
+│
 ├── src/
+│   ├── app_data.py             # cached data/model loaders
 │   ├── prediction/
 │   ├── cleaning/
 │   └── scraping / utility modules
@@ -417,8 +423,11 @@ pip install -r requirements.txt
 From the project root:
 
 ```bash
-streamlit run app.py
+streamlit run Price_Estimator.py
 ```
+
+The app uses `st.navigation` with three sidebar sections:
+**Estimate**, **Explore the market**, and **Transparency**.
 
 Streamlit will print a local URL such as:
 
