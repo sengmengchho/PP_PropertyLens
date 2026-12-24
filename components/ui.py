@@ -1,4 +1,8 @@
+import html
+
 import streamlit as st
+
+from components.icons import icon_svg
 
 
 # =========================================================
@@ -10,10 +14,10 @@ def section_header(
     subtitle=None,
     icon=None,
 ):
-    prefix = f"{icon} " if icon else ""
+    icon_html = icon_svg(icon, 22) if icon else ""
     st.markdown(
         f'<div class="pp-section-header">'
-        f"<h2>{prefix}{title}</h2>"
+        f"<h2>{icon_html}<span>{title}</span></h2>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -41,6 +45,22 @@ def hero_banner(title, description, caption=None):
 
 
 # =========================================================
+# HEADING WITH ICON
+# =========================================================
+
+def heading_with_icon(title, icon, level=3):
+    """Render a heading with a Lucide icon beside it."""
+    size = 22 if level <= 2 else 20 if level == 3 else 18
+    st.markdown(
+        f'<h{level} class="pp-heading-with-icon">'
+        f"{icon_svg(icon, size)}"
+        f"<span>{title}</span>"
+        f"</h{level}>",
+        unsafe_allow_html=True,
+    )
+
+
+# =========================================================
 # METRIC CARDS ROW
 # =========================================================
 
@@ -53,7 +73,7 @@ def metric_cards(
     items: list of dicts with keys:
         - label: str
         - value: str
-        - icon: str (optional, material icon name)
+        - icon: str (optional, Lucide icon name)
     """
     n = len(items)
     cols = columns or st.columns(n, gap="medium")
@@ -63,7 +83,7 @@ def metric_cards(
         if item.get("icon"):
             icon_html = (
                 f'<span class="pp-metric-icon">'
-                f"{item['icon']}"
+                f"{icon_svg(item['icon'], 24)}"
                 f"</span>"
             )
 
@@ -95,7 +115,7 @@ def metric_cards_large(items, gap="large"):
         if item.get("icon"):
             icon_html = (
                 f'<span class="pp-metric-icon">'
-                f"{item['icon']}"
+                f"{icon_svg(item['icon'], 26)}"
                 f"</span>"
             )
 
@@ -154,7 +174,9 @@ def price_range_display(lower, upper):
         f'<div class="pp-range-label">Lower</div>'
         f'<div class="pp-range-value">${lower:,.0f}</div>'
         f'</div>'
-        f'<div class="pp-range-arrow">→</div>'
+        f'<div class="pp-range-arrow">'
+        f"{icon_svg('arrow-right', 24)}"
+        f"</div>"
         f'<div class="pp-range-box">'
         f'<div class="pp-range-label">Upper</div>'
         f'<div class="pp-range-value">${upper:,.0f}</div>'
@@ -169,21 +191,61 @@ def price_range_display(lower, upper):
 # IMPACT BADGE
 # =========================================================
 
-def impact_badge(level):
-    level_lower = level.lower()
-    if level_lower == "strong":
-        cls = "pp-badge-red"
-    elif level_lower == "moderate":
-        cls = "pp-badge-amber"
-    elif level_lower == "small":
-        cls = "pp-badge-green"
-    else:
-        cls = "pp-badge-blue"
+_IMPACT_STYLES = {
+    "strong": ("pp-badge-blue", "High impact"),
+    "moderate": ("pp-badge-violet", "Medium impact"),
+    "small": ("pp-badge-slate", "Low impact"),
+    "very small": ("pp-badge-slate", "Minimal impact"),
+}
 
+
+def impact_label(level):
+    """Return the user-facing label for an impact strength."""
+    key = str(level).strip().lower()
+    return _IMPACT_STYLES.get(key, ("pp-badge-slate", str(level)))[1]
+
+
+def impact_badge(level):
+    """Return a neutral impact badge.
+
+    Impact strength is not inherently good or bad, so it should not use
+    red/green semantics. Direction is shown separately with the dollar effect.
+    """
+    key = str(level).strip().lower()
+    cls, label = _IMPACT_STYLES.get(
+        key, ("pp-badge-slate", str(level))
+    )
+    return f'<span class="pp-badge {cls}">{label}</span>'
+
+
+def badge_with_icon(label, icon, color="blue"):
+    """Render a centered badge with a Lucide icon."""
     return (
-        f'<span class="pp-badge {cls}">'
-        f"{level}"
+        f'<div class="pp-badge-wrap">'
+        f'<span class="pp-badge pp-badge-{color}">'
+        f"{icon_svg(icon, 14)}"
+        f"<span>{label}</span>"
         f"</span>"
+        f"</div>"
+    )
+
+
+# =========================================================
+# FACTOR CARD (estimate explanation)
+# =========================================================
+
+def factor_card(icon, name, value, direction, impact_level):
+    """Render one explanation card with direction and impact strength."""
+    return (
+        f'<div class="pp-factor-card">'
+        f'<div class="pp-factor-icon">{icon_svg(icon, 26)}</div>'
+        f'<div class="pp-factor-name">{html.escape(str(name))}</div>'
+        f'<div class="pp-factor-value">{html.escape(str(value))}</div>'
+        f'<div class="pp-factor-direction">{html.escape(str(direction))}</div>'
+        f'<div class="pp-factor-impact">'
+        f"{impact_badge(impact_level)}"
+        f"</div>"
+        f"</div>"
     )
 
 
@@ -195,7 +257,7 @@ def detail_item(icon, label, value):
     return (
         f'<div class="pp-detail-item">'
         f'<span class="pp-detail-icon">'
-        f"{icon}"
+        f"{icon_svg(icon, 18)}"
         f"</span>"
         f"<div>"
         f'<div class="pp-detail-label">{label}</div>'
@@ -211,16 +273,10 @@ def detail_item(icon, label, value):
 
 def disclaimer(text):
     st.markdown(
-        f"""
-        <div class="pp-disclaimer" style="
-            font-size: 12px;
-            line-height: 1.6;
-            color: #64748B;
-            margin-top: 12px;
-        ">
-            ℹ️ {text}
-        </div>
-        """,
+        f'<div class="pp-disclaimer">'
+        f"{icon_svg('info', 14)}"
+        f"<span>{text}</span>"
+        f"</div>",
         unsafe_allow_html=True,
     )
 
@@ -243,11 +299,20 @@ def step_card(number, title, description):
 # RECOMMENDATION CARD
 # =========================================================
 
+_REC_ACCENT_COLORS = {
+    "pp-rec-blue": "#2563EB",
+    "pp-rec-green": "#16A34A",
+    "pp-rec-violet": "#7C3AED",
+    "pp-rec-amber": "#D97706",
+}
+
+
 def recommendation_card(
     accent_class,
     title,
     district,
     metrics,
+    icon=None,
 ):
     """Build a recommendation card HTML string.
 
@@ -266,13 +331,14 @@ def recommendation_card(
         for label, value in metrics
     )
 
+    icon_html = ""
+    if icon:
+        icon_color = _REC_ACCENT_COLORS.get(accent_class, "#2563EB")
+        icon_html = icon_svg(icon, 15, color=icon_color)
+
     return (
         f'<div class="pp-rec-card {accent_class}">'
-        f'<div style="font-size:0.7rem;font-weight:600;'
-        f"text-transform:uppercase;letter-spacing:0.06em;"
-        f'color:#64748B;margin-bottom:0.35rem;">'
-        f"{title}"
-        f"</div>"
+        f'<div class="pp-rec-title">{icon_html}<span>{title}</span></div>'
         f'<div style="font-size:1.2rem;font-weight:700;'
         f"color:#0F172A;margin-bottom:0.5rem;\">"
         f"{district}"

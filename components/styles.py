@@ -81,7 +81,29 @@ h3 {
 }
 
 .pp-section-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     margin-bottom: 0 !important;
+}
+
+
+/* ===== LUCIDE ICONS ===== */
+
+.pp-icon {
+    display: inline-block;
+    vertical-align: -0.15em;
+    flex-shrink: 0;
+}
+
+.pp-heading-with-icon {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.pp-heading-with-icon .pp-icon {
+    margin-right: 0.5rem;
 }
 
 
@@ -122,9 +144,11 @@ h3 {
 }
 
 .pp-metric-icon {
-    font-size: 1.3rem;
-    margin-bottom: 0.3rem;
-    display: block;
+    color: #2563EB;
+    margin-bottom: 0.4rem;
+    display: flex;
+    justify-content: center;
+    line-height: 0;
 }
 
 
@@ -210,6 +234,7 @@ h3 {
     align-items: center;
     justify-content: center;
     gap: 1.25rem;
+    flex-wrap: wrap;
 }
 
 .pp-range-box {
@@ -237,9 +262,12 @@ h3 {
 }
 
 .pp-range-arrow {
-    font-size: 1.3rem;
     color: #CBD5E1;
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
 }
 
 
@@ -255,8 +283,9 @@ h3 {
 }
 
 .pp-factor-icon {
-    font-size: 1.5rem;
-    margin-bottom: 0.2rem;
+    color: #2563EB;
+    margin-bottom: 0.3rem;
+    line-height: 0;
 }
 
 .pp-factor-name {
@@ -272,6 +301,13 @@ h3 {
     font-size: 1.1rem;
     font-weight: 700;
     color: #0F172A;
+}
+
+.pp-factor-direction {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: #64748B;
+    margin-top: 0.15rem;
 }
 
 .pp-factor-impact {
@@ -296,10 +332,13 @@ h3 {
 }
 
 .pp-detail-icon {
-    font-size: 1.1rem;
     color: #64748B;
     width: 24px;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 0;
 }
 
 .pp-detail-label {
@@ -326,18 +365,32 @@ h3 {
     font-size: 0.78rem;
     color: #94A3B8;
     line-height: 1.5;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+}
+
+.pp-disclaimer .pp-icon {
+    margin-top: 0.15rem;
 }
 
 
 /* ===== BADGES ===== */
 
 .pp-badge {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     padding: 0.2rem 0.65rem;
     border-radius: 999px;
     font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: 0.03em;
+}
+
+.pp-badge-wrap {
+    display: flex;
+    justify-content: center;
 }
 
 .pp-badge-blue {
@@ -368,6 +421,12 @@ h3 {
     background: #FEF2F2;
     color: #DC2626;
     border: 1px solid #FECACA;
+}
+
+.pp-badge-slate {
+    background: #F1F5F9;
+    color: #475569;
+    border: 1px solid #E2E8F0;
 }
 
 
@@ -401,6 +460,18 @@ h3 {
     background: #F8FAFC;
     border: 1px solid #FDE68A;
     border-top: 3px solid #D97706;
+}
+
+.pp-rec-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748B;
+    margin-bottom: 0.35rem;
 }
 
 
@@ -457,6 +528,36 @@ h3 {
     border-radius: 10px;
     padding: 0.75rem;
     margin-bottom: 0.5rem;
+}
+
+
+/* ===== MOBILE ===== */
+
+@media (max-width: 640px) {
+    .pp-hero {
+        padding: 1.25rem;
+    }
+
+    .pp-price-value {
+        font-size: 2.1rem;
+    }
+
+    .pp-range-wrapper {
+        padding: 1rem;
+    }
+
+    .pp-range-row {
+        flex-direction: column;
+    }
+
+    .pp-range-box {
+        width: 100%;
+        max-width: none;
+    }
+
+    .pp-range-arrow {
+        transform: rotate(90deg);
+    }
 }
 
 </style>

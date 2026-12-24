@@ -1,48 +1,18 @@
-from pathlib import Path
-import json
-
 import altair as alt
 import pandas as pd
 import streamlit as st
 
-from components.styles import inject_global_css
 from components.ui import (
     hero_banner,
     section_header,
     metric_cards,
+    heading_with_icon,
     disclaimer,
 )
-
-
-# =========================================================
-# PAGE CONFIG
-# =========================================================
-
-st.set_page_config(
-    page_title="Model Performance | PP PropertyLens",
-    page_icon="📊",
-    layout="wide",
-)
-
-inject_global_css()
-
-
-# =========================================================
-# PATHS
-# =========================================================
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
-METADATA_PATH = (
-    PROJECT_ROOT / "models" / "propertylens_xgboost_final_metadata.json"
-)
-
-QA_RESULTS_PATH = (
-    PROJECT_ROOT / "data" / "qa" / "real_world_validation_results.csv"
-)
-
-SHAP_PATH = (
-    PROJECT_ROOT / "data" / "model" / "global_shap_importance.csv"
+from src.app_data import (
+    load_global_shap,
+    load_model_metadata,
+    load_qa_results,
 )
 
 
@@ -50,27 +20,7 @@ SHAP_PATH = (
 # LOAD DATA
 # =========================================================
 
-@st.cache_data
-def load_metadata():
-    with open(METADATA_PATH, "r", encoding="utf-8") as file:
-        return json.load(file)
-
-
-@st.cache_data
-def load_qa_results():
-    if not QA_RESULTS_PATH.exists():
-        return None
-    return pd.read_csv(QA_RESULTS_PATH)
-
-
-@st.cache_data
-def load_global_shap():
-    if not SHAP_PATH.exists():
-        return None
-    return pd.read_csv(SHAP_PATH)
-
-
-metadata = load_metadata()
+metadata = load_model_metadata()
 qa_df = load_qa_results()
 shap_df = load_global_shap()
 
@@ -116,14 +66,14 @@ hero_banner(
 # SELECTED MODEL
 # =========================================================
 
-section_header("Selected Model")
+section_header("Selected model")
 
 with st.container(border=True):
 
     metric_cards([
-        {"label": "Final Model", "value": "XGBoost", "icon": "✅"},
-        {"label": "Final Training Rows", "value": f"{metadata['training_rows']:,}", "icon": "📋"},
-        {"label": "Prediction Target", "value": "Asking Price", "icon": "💵"},
+        {"label": "Final Model", "value": "XGBoost", "icon": "circle-check"},
+        {"label": "Final Training Rows", "value": f"{metadata['training_rows']:,}", "icon": "clipboard-list"},
+        {"label": "Prediction Target", "value": "Asking Price", "icon": "banknote"},
     ], columns=st.columns(3))
 
 
@@ -139,7 +89,7 @@ st.info(
 # =========================================================
 
 section_header(
-    "Model Comparison",
+    "Model comparison",
     subtitle="All three models were trained using the same training data and compared on the same validation set.",
 )
 
@@ -160,8 +110,8 @@ st.dataframe(
     comparison_display,
     hide_index=True,
     column_config={
-        "RMSE": st.column_config.NumberColumn(format="$%.0f"),
-        "MAE": st.column_config.NumberColumn(format="$%.0f"),
+        "RMSE": st.column_config.NumberColumn(format="$%,.0f"),
+        "MAE": st.column_config.NumberColumn(format="$%,.0f"),
         "MAPE (%)": st.column_config.NumberColumn(format="%.2f%%"),
         "Log RMSE": st.column_config.NumberColumn(format="%.4f"),
         "Log R\u00b2": st.column_config.NumberColumn(format="%.4f"),
@@ -179,7 +129,11 @@ with chart_col1:
         alt.Chart(model_comparison)
         .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
         .encode(
-            x=alt.X("Model:N", title=None),
+            x=alt.X(
+                "Model:N",
+                title=None,
+                axis=alt.Axis(labelAngle=0),
+            ),
             y=alt.Y("Log_RMSE:Q", title="Log RMSE", scale=alt.Scale(zero=False)),
             tooltip=[
                 alt.Tooltip("Model:N", title="Model"),
@@ -199,7 +153,11 @@ with chart_col2:
         alt.Chart(model_comparison)
         .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
         .encode(
-            x=alt.X("Model:N", title=None),
+            x=alt.X(
+                "Model:N",
+                title=None,
+                axis=alt.Axis(labelAngle=0),
+            ),
             y=alt.Y("MAPE:Q", title="MAPE (%)", scale=alt.Scale(zero=False)),
             tooltip=[
                 alt.Tooltip("Model:N", title="Model"),
@@ -225,17 +183,17 @@ st.caption(
 # =========================================================
 
 section_header(
-    "Final Test Performance",
+    "Final test performance",
     subtitle="After model selection, the final XGBoost model was evaluated on a separate test set.",
 )
 
 final_metrics = metadata["final_test_metrics"]
 
 metric_cards([
-    {"label": "MAPE", "value": f"{final_metrics['mape_percent']:.2f}%", "icon": "%"},
-    {"label": "MAE", "value": f"${final_metrics['mae_usd']:,.0f}", "icon": "💵"},
-    {"label": "Log RMSE", "value": f"{final_metrics['log_rmse']:.3f}", "icon": "📈"},
-    {"label": "Log R\u00b2", "value": f"{final_metrics['log_r2']:.3f}", "icon": "🔬"},
+    {"label": "MAPE", "value": f"{final_metrics['mape_percent']:.2f}%", "icon": "percent"},
+    {"label": "MAE", "value": f"${final_metrics['mae_usd']:,.0f}", "icon": "banknote"},
+    {"label": "Log RMSE", "value": f"{final_metrics['log_rmse']:.3f}", "icon": "chart-line"},
+    {"label": "Log R\u00b2", "value": f"{final_metrics['log_r2']:.3f}", "icon": "microscope"},
 ], columns=st.columns(4))
 
 
@@ -252,9 +210,9 @@ with st.expander("See additional technical metrics"):
 
 st.info(
     "On the final test set, the model's asking-price estimates differed from the "
-    "advertised prices by about 26% on average when measured using MAPE. Performance "
-    "is generally stronger for common market properties and less certain for very "
-    "high-value luxury listings."
+    f"advertised prices by about {final_metrics['mape_percent']:.0f}% on average "
+    "when measured using MAPE. Performance is generally stronger for common market "
+    "properties and less certain for very high-value luxury listings."
 )
 
 
@@ -263,23 +221,25 @@ st.info(
 # =========================================================
 
 section_header(
-    "Estimated Price Range Performance",
+    "Estimated price range performance",
     subtitle="PropertyLens provides an estimated price range in addition to one central asking-price estimate.",
 )
 
 interval_data = metadata["interval_validation"]
 
 metric_cards([
-    {"label": "NOMINAL COVERAGE", "value": f"{metadata['interval_level']:.0%}", "icon": "📏"},
-    {"label": "Observed Test Coverage", "value": f"{interval_data['observed_coverage']:.2%}", "icon": "✅"},
-    {"label": "Median Range Width", "value": f"${interval_data['median_width_usd']:,.0f}", "icon": "📐"},
+    {"label": "Nominal coverage", "value": f"{metadata['interval_level']:.0%}", "icon": "ruler"},
+    {"label": "Observed Test Coverage", "value": f"{interval_data['observed_coverage']:.2%}", "icon": "circle-check"},
+    {"label": "Median Range Width", "value": f"${interval_data['median_width_usd']:,.0f}", "icon": "ruler"},
 ], columns=st.columns(3))
 
 
 st.info(
-    "The estimated range was calibrated for 80% nominal coverage. "
-    "On the final test set, "
-    "77.61% of advertised asking prices fell within their model-generated ranges."
+    f"The estimated range was calibrated for "
+    f"{metadata['interval_level']:.0%} nominal coverage. "
+    f"On the final test set, "
+    f"{interval_data['observed_coverage']:.2%} of advertised asking prices "
+    "fell within their model-generated ranges."
 )
 
 with st.expander("See prediction-range technical details"):
@@ -293,7 +253,7 @@ with st.expander("See prediction-range technical details"):
 # =========================================================
 
 section_header(
-    "Global Feature Importance",
+    "Global feature importance",
     subtitle="Shows which property characteristics had the strongest overall influence on the final XGBoost model.",
 )
 
@@ -314,7 +274,7 @@ if shap_df is not None and not shap_df.empty:
             x=alt.X(
                 "relative_importance:Q",
                 title="Relative Importance (%)",
-                axis=alt.Axis(format=".0f"),
+                axis=alt.Axis(format=".0f", tickMinStep=10),
             ),
             tooltip=[
                 alt.Tooltip("display_name:N", title="Feature"),
@@ -337,22 +297,22 @@ if shap_df is not None and not shap_df.empty:
     factor_cols = st.columns(len(top_features))
 
     icons = {
-        "Property Size": "📐",
-        "Bedrooms": "🛏",
-        "Bathrooms": "🚿",
-        "Floor Level": "🏗",
-        "Location (District)": "📍",
-        "Property Type": "🏠",
+        "Property Size": "ruler",
+        "Bedrooms": "bed-double",
+        "Bathrooms": "shower-head",
+        "Floor Level": "layers",
+        "Location (District)": "map-pin",
+        "Property Type": "house",
     }
 
     for column, (_, row) in zip(factor_cols, top_features.iterrows()):
 
         feature_name = row["display_name"]
-        icon = icons.get(feature_name, "📊")
+        icon = icons.get(feature_name, "chart-column")
 
         with column:
             with st.container(border=True):
-                st.markdown(f"### {icon} {feature_name}")
+                heading_with_icon(feature_name, icon)
                 st.metric(
                     "Relative Importance",
                     f"{row['relative_importance']:.1f}%",
@@ -390,7 +350,7 @@ else:
 # =========================================================
 
 section_header(
-    "Real-World QA",
+    "Real-world QA",
     subtitle="A small practical check using real property listings outside the main model-development workflow.",
 )
 
@@ -406,10 +366,10 @@ if qa_df is not None and not qa_df.empty:
     if not successful_qa.empty:
 
         metric_cards([
-            {"label": "Listings Tested", "value": f"{len(successful_qa):,}", "icon": "🔬"},
-            {"label": "Median Error", "value": f"{successful_qa['percentage_error'].median():.2f}%", "icon": "📈"},
-            {"label": "Mean Error", "value": f"{successful_qa['percentage_error'].mean():.2f}%", "icon": "🧮"},
-            {"label": "Inside Range", "value": f"{successful_qa['inside_range'].astype(bool).mean() * 100:.0f}%", "icon": "✅"},
+            {"label": "Listings Tested", "value": f"{len(successful_qa):,}", "icon": "microscope"},
+            {"label": "Median Error", "value": f"{successful_qa['percentage_error'].median():.2f}%", "icon": "chart-line"},
+            {"label": "Mean Error", "value": f"{successful_qa['percentage_error'].mean():.2f}%", "icon": "calculator"},
+            {"label": "Inside Range", "value": f"{successful_qa['inside_range'].astype(bool).mean() * 100:.0f}%", "icon": "circle-check"},
         ], columns=st.columns(4))
 
 
@@ -436,8 +396,8 @@ if qa_df is not None and not qa_df.empty:
                 qa_display,
                 hide_index=True,
                 column_config={
-                    "Advertised Price": st.column_config.NumberColumn(format="$%.0f"),
-                    "PropertyLens Estimate": st.column_config.NumberColumn(format="$%.0f"),
+                    "Advertised Price": st.column_config.NumberColumn(format="$%,.0f"),
+                    "PropertyLens Estimate": st.column_config.NumberColumn(format="$%,.0f"),
                     "Error (%)": st.column_config.NumberColumn(format="%.2f%%"),
                     "Inside Range": st.column_config.CheckboxColumn(),
                 },
@@ -451,7 +411,7 @@ else:
 # HOW TO READ THE METRICS
 # =========================================================
 
-section_header("How to Read These Metrics")
+section_header("How to read these metrics")
 
 with st.expander("Explain the metrics in simple language"):
     st.markdown(
